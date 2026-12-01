@@ -60,7 +60,7 @@ const int DIVER_WIDTH = 17;
 const int DIVER_HEIGHT = 10;
 const int MAX_OXYGEN = 12;
 
-const int FOE_WIDTH = 20;
+const int FOE_WIDTH = 22;
 const int FOE_HEIGTH = 8;
 
 int SEA_LEVEL;
