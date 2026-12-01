@@ -60,8 +60,8 @@ const int DIVER_WIDTH = 17;
 const int DIVER_HEIGHT = 10;
 const int MAX_OXYGEN = 12;
 
-const int FOE_WIDTH = 17;
-const int FOE_HEIGTH = 10;
+const int FOE_WIDTH = 20;
+const int FOE_HEIGTH = 8;
 
 int SEA_LEVEL;
 int SCORE = 0;
@@ -208,9 +208,9 @@ void updateSub(Sub *s) {
 
 void drawDiver(Diver diver) {
 	if(diver.foe == 0)
-		al_draw_filled_rounded_rectangle(diver.x, diver.y, diver.x+DIVER_WIDTH, diver.y+DIVER_HEIGHT, DIVER_WIDTH/3, DIVER_HEIGHT/3, diver.color);
+		al_draw_filled_rounded_rectangle(diver.x, diver.y, diver.x+diver.largura, diver.y+diver.altura, diver.largura/3, diver.altura/3, diver.color);
 	else if(diver.foe == 1)
-		al_draw_filled_rounded_rectangle(diver.x, diver.y, diver.x+FOE_WIDTH, diver.y+FOE_HEIGTH, FOE_WIDTH/3, FOE_HEIGTH/3, diver.color);
+		al_draw_filled_rectangle(diver.x, diver.y, diver.x+diver.largura, diver.y+diver.altura, diver.color);
 }
 
 
