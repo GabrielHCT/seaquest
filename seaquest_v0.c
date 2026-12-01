@@ -22,6 +22,15 @@
 #include <math.h>
 #include <time.h>
 
+typedef struct Tiro {
+	float x, y;
+	int vel;	
+	int dir_x;
+	float dano;
+	int ativo;
+	ALLEGRO_COLOR color;
+} Tiro;
+
 typedef struct Sub {
 	float x, y;
 	int vel;	
@@ -38,6 +47,7 @@ typedef struct Diver {
 	int vel;
 	int foe; // Indicador reservado para diferenciar mergulhadores e inimigos.
 	int largura, altura; // largura e altura de acordo com tipo de diver (inimigo ou do bem)
+	int vida;
 	ALLEGRO_COLOR color;
 } Diver;
 
@@ -63,6 +73,9 @@ const int MAX_OXYGEN = 12;
 const int FOE_WIDTH = 22;
 const int FOE_HEIGTH = 8;
 
+const int TIRO_WIDTH = 4;
+const int TIRO_HEIGHT = 4;
+
 int SEA_LEVEL;
 int SCORE = 0;
 
@@ -76,7 +89,7 @@ float MAX_DIST_COLLISION_FOE;
 //RESETAR MERGULHADOR / INIMIGO QUANDO PASSAR DA BORDA DA TELA
 void resetDiver(Diver *diver) {
 	int distancia_tela;
-	
+
 	diver->foe = rand() % 2;
 	if(diver->foe == 0) {
 		diver->color = al_map_rgb(255, 255, 255);
@@ -99,6 +112,7 @@ void resetDiver(Diver *diver) {
 	diver->y = SEA_LEVEL + 20 + rand() % (SCREEN_H - diver->altura - SEA_LEVEL - 5);
 
 	diver->vel = 1 + (rand() % 3);
+	diver->vida = 1;
 }
 
 /*COLISÃO OCORRE QUANDO AS 4 CONDIÇÕES SÃO ATENDIDAS:
@@ -114,6 +128,11 @@ int verificarColisao(Sub sub, Diver diver) {
 	return 0;
 }
 
+int verificarColisaoTiro(Tiro tiro, Diver diver) {
+	if(tiro.x + TIRO_WIDTH >= diver.x && tiro.x <= diver.x + diver.largura && tiro.y + TIRO_HEIGHT >= diver.y && tiro.y <= diver.y + diver.altura)
+		return 1;
+	return 0;
+}
 
 void initGlobalVars() {
 	SEA_LEVEL = SCREEN_H/6;
@@ -146,6 +165,27 @@ void initSub(Sub *sub) {
 	sub->color = al_map_rgb(230, 230, 0);
 }
 
+void initTiro(Tiro *tiro, Sub *sub, float mouse_x) {
+	tiro->ativo = 1;
+	tiro->x = sub->x + SUB_WIDTH + 1;
+	tiro->y = sub->y + SUB_HEIGHT / 2;
+	tiro->vel = 9;
+	if(mouse_x > sub->x + SUB_WIDTH)
+		tiro->dir_x = 1;
+	else
+		tiro->dir_x = -1;
+	tiro->dano = 1;
+	tiro->color = sub->color;
+}
+
+void initDivers(Diver *divers) {
+	for(int i = 0; i < NUM_DIVERS; i++) {
+		resetDiver(&divers[i]);
+	}
+}
+
+// --x esquerda ++direita --y cima ++y baixo SEA LEVEL - SUB_HEIGTH/2 é o TETO e o chão é o SCREEN_H
+
 
 /**
  * @brief Imprime os atributos de um objeto para depuracao.
@@ -156,15 +196,6 @@ void initSub(Sub *sub) {
 void printDiver(Diver d, int id) {
 	printf("\n(%d) %.1f %.1f %d %d %d", id, d.x, d.y, d.dir_x, d.vel, d.foe);
 }
-
-
-void initDivers(Diver *divers) {
-	for(int i = 0; i < NUM_DIVERS; i++) {
-		resetDiver(&divers[i]);
-	}
-}
-
-// --x esquerda ++direita --y cima ++y baixo SEA LEVEL - SUB_HEIGTH/2 é o TETO e o chão é o SCREEN_H
 
 void drawSub(Sub sub) {
 
@@ -221,6 +252,19 @@ void updateDiver(Diver *diver) {
 		resetDiver(diver);
 	else if(diver->x <= -diver->largura && diver->dir_x < 0)
 		resetDiver(diver);
+	if(diver->vida <= 0)
+		resetDiver(diver);
+}
+
+void drawTiro(Tiro tiro) {
+	al_draw_filled_rounded_rectangle(tiro.x, tiro.y, tiro.x+TIRO_WIDTH, tiro.y+TIRO_HEIGHT, TIRO_WIDTH/3, TIRO_HEIGHT/3, tiro.color);
+}
+
+void updateTiro(Tiro *tiro) {
+	tiro->x += tiro->dir_x * tiro->vel;
+	
+	if(tiro->x >= SCREEN_W || tiro->x <= -TIRO_WIDTH)
+		tiro->ativo = 0;
 }
  
 /**
@@ -311,7 +355,11 @@ int main(int argc, char **argv){
 		return -1;
 	}
    
-
+	//habilita a entrada pelo mouse
+	if(!al_install_mouse()) {
+		fprintf(stderr, "falhou em instalar mouse!\n");
+		return -1;
+	}
 
 	// Registra eventos da janela (por exemplo, o clique no botao de fechar).
 	al_register_event_source(event_queue, al_get_display_event_source(display));
@@ -320,12 +368,19 @@ int main(int argc, char **argv){
 	// Registra eventos de pressionamento e liberacao de teclas.
 	al_register_event_source(event_queue, al_get_keyboard_event_source());
 
+	// Registra eventos de mouse
+	al_register_event_source(event_queue, al_get_mouse_event_source());
+
 	initGlobalVars();
+
 
 	Sub sub;
 	initSub(&sub);
 
-	// inicia objetos do mar
+	Tiro tiro;
+	tiro.ativo = 0;
+
+	// inicia objetos do mars
 	Diver *divers = calloc(NUM_DIVERS, sizeof(Diver));
 	if(divers != NULL)
 		initDivers(divers);
@@ -356,6 +411,11 @@ int main(int argc, char **argv){
 
 			drawSub(sub);
 
+			if(tiro.ativo) {
+				updateTiro(&tiro);
+				drawTiro(tiro);
+			}
+
 			for(int i = 0; i < NUM_DIVERS; i++) {
 				updateDiver(&divers[i]);
 				drawDiver(divers[i]);
@@ -367,6 +427,14 @@ int main(int argc, char **argv){
 					}
 					else if(divers[i].foe == 1)
 						playing = 0;
+				}
+
+				if(verificarColisaoTiro(tiro, divers[i]) && tiro.ativo) {
+					if(divers[i].foe == 1) {
+						divers[i].vida -= tiro.dano;
+						tiro.ativo = 0;
+					}
+						
 				}
 			}
 
@@ -399,7 +467,13 @@ int main(int argc, char **argv){
 					sub.dir_x++;
 				break;	
 			}
-		}			
+		}
+		
+		else if(ev.type == ALLEGRO_EVENT_MOUSE_BUTTON_DOWN) {
+			if(ev.mouse.button == 1 && tiro.ativo == 0)
+				initTiro(&tiro, &sub, ev.mouse.x);
+		}
+			
 
 		else if(ev.type == ALLEGRO_EVENT_KEY_UP) {
 			// Linha auxiliar de depuracao (desabilitada).
@@ -450,8 +524,9 @@ int main(int argc, char **argv){
 		fprintf(arq, "%d", SCORE);
 		sprintf(my_text, "Score: %d Record: %d       NEW RECORD!", SCORE, SCORE);
 		fclose(arq);
-	} else
+	} else {
 		sprintf(my_text, "Score: %d\n Record: %d", SCORE, record);
+	}
 	al_draw_text(size_32, al_map_rgb(200, 0, 30), SCREEN_W/3, SCREEN_H/2, 0, my_text);
 
 
